@@ -41,6 +41,7 @@ The default path, from nothing to a loaded scene:
    - **The whole dataset:** `kitscenes download "$KITSCENES_ROOT"` gets everything, 12.1 TB; run it with `--dry-run` first. With `--images half` the cameras are stored at half size, ~4.4 TB in all, and your code does not change: [Download](docs/download.md), [Downscaled images](docs/transcode.md).
    - **Learn the API:** the [notebooks](#notebooks-and-examples), in order.
    - **Train a model:** samples, batches and map labels in [Training](docs/training.md) and [Maps](docs/maps.md).
+   - **Map-perception baselines:** MapTRv2, MapTracker, StreamMapNet, GlobalMapNet, HRDX and SDTagNet on KITScenes, with one setup for their environments, labels and evaluation: [kitscenes-map-perception](https://github.com/KITScenes/kitscenes-map-perception).
 
 Scenes land under `$KITSCENES_ROOT/data/<split>/<scene_id>/`, as zips the API reads in place (nothing to extract). The HD city maps (`lanelet2_hd_maps/`) and the OpenStreetMap SD maps (`openstreetmap_sd_maps/`) come with every download, and so do the DOP20 aerial orthophotos of the selected scenes' areas (`aerial/`). The DINOv3 aerial features come with the full download; a download that selects scenes (`--splits`, `--max-gb`, ...) gets them only with `--aerial-features` (up to ~390 GB per area).
 
