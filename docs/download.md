@@ -15,6 +15,9 @@ kitscenes download "$KITSCENES_ROOT" --splits val --dry-run    # what it would f
 kitscenes download "$KITSCENES_ROOT" --splits val              # the val scenes
 ```
 
+`kitscenes download` without arguments, in a terminal, opens an interactive menu that builds the command: scenes,
+sensors, aerial data, image size, with the size of each choice. It prints the command before it runs it.
+
 What a download includes:
 
 ```mermaid

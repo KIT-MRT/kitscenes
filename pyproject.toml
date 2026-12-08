@@ -24,6 +24,8 @@ dependencies = [
     # pyosmium reads the release's OpenStreetMap SD maps (.osm.pbf and .osm, scene.sd_map):
     # binary wheels for CPython 3.9-3.13 on Linux x86_64/aarch64, macOS and Windows, ~5 MB (+ requests).
     "osmium>=4",
+    # the interactive menu of `kitscenes download` without arguments (pure Python, with prompt_toolkit)
+    "questionary>=2",
 ]
 
 [project.scripts]

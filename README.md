@@ -55,7 +55,7 @@ pip install -e ".[map,viz]" jupyter      # a plain `pip install -e .` only reads
 
 | Task | Install | Notes |
 | ---- | ------- | ----- |
-| Read sensors, poses, calibration, labels; download; SD maps (`kitscenes.sdmap`) | `kitscenes` | numpy, scipy, pyarrow, pyproj, pillow, huggingface_hub, tqdm, pyosmium (reads the PBF SD maps) |
+| Read sensors, poses, calibration, labels; download; SD maps (`kitscenes.sdmap`) | `kitscenes` | numpy, scipy, pyarrow, pyproj, pillow, huggingface_hub, tqdm, pyosmium (reads the PBF SD maps), questionary (the download menu) |
 | HD map API (`kitscenes.map`, `scene.map`) and map labels (`MLConverter`, map layer of the visualization) | `kitscenes[map]` | the KITScenes build of lanelet2 (below) |
 | Plots, reprojection into the cameras, videos | `kitscenes[viz]` | matplotlib, OpenCV |
 | Videos of scenes on the GPU (`kitscenes video`) | `kitscenes[video,map]` | torch, OpenCV, matplotlib; the ffmpeg binary (with NVENC for the GPU encoder) |

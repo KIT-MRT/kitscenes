@@ -105,6 +105,15 @@ def scene_arguments(args):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv and sys.stdin.isatty() and sys.stdout.isatty():
+        # No arguments in a terminal: the interactive start menu builds them (scripts get the usage error).
+        from kitscenes_viewer.start_menu import StartMenu
+
+        argv = StartMenu().run()
+        if argv is None:
+            return 0
+
     parser = build_parser()
     args = parser.parse_args(argv)
     if not args.path.is_dir():

@@ -38,3 +38,4 @@ venv
 .venv
 outputs/
 output/
+.vscode/

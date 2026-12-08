@@ -2,6 +2,15 @@
 
 The `kitscenes` Python API. It follows [Semantic Versioning](https://semver.org) for **code**, separately from the dataset ([dataset versions](docs/dataset_versions.md)). Before `1.0.0`, a minor release (`0.2` → `0.3`) may change the interface and a patch release (`0.2.0` → `0.2.1`) fixes bugs, so pin `kitscenes>=0.2.0,<0.3` (or the git tag `v0.2.0`). After `1.0.0`, breaking changes bump major, backward-compatible features bump minor, bug fixes bump patch.
 
+## Unreleased
+
+- **Interactive menus.** `kitscenes download` without arguments, in a terminal, opens a menu that builds the
+  download command step by step (scenes by split, ID, city or quick start; sensors; aerial data; lidar generation;
+  scene-table filters; size limit, image size, jobs), shows the size and scene count of each choice from the
+  manifest, and prints the command before it runs it. Its defaults are the CLI's. `kitscenes-viewer` (and
+  `kitscenes view`) without arguments opens a start menu the same way. With arguments, and outside a terminal,
+  nothing changes. New dependency: `questionary` (pure Python). Menus by Nojus.
+
 ## 0.2.0
 
 An alpha release: the API for dataset release **v2.0.0** (one zip per sensor and scene; 2,079 scenes in the default split `v2.0.0_default_geosplit`). It is a new API, not an update of 0.1.0: code written for 0.1.0 needs porting, and the dataset 1.0.x releases (one tar per scene) are read only by the legacy 0.1.0 ([dataset versions](docs/dataset_versions.md#legacy-dataset-v1x)).

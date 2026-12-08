@@ -15,6 +15,8 @@ kitscenes-viewer /data/kitscenes --city-name frankfurt --map /data/kitscenes/lan
 kitscenes view /data/kitscenes                             # the same, through the kitscenes CLI
 ```
 
+`kitscenes-viewer` (or `kitscenes view`) without arguments, in a terminal, opens a start menu that builds the command.
+
 A folder holding `poses.txt` is one scene; any other folder is searched for
 scenes and shown as a city. A browser tab opens at <http://127.0.0.1:8765/>.
 
@@ -48,9 +50,9 @@ The scene's controls appear by themselves: a timeline under the view, a
 camera bar over it, and the *Sensor data* tab in the side panel. `?` lists
 every key, `Ctrl+K` finds any command by name.
 
-| | |
-|---|---|
-| timeline `◀` `▶|` / `,` `.` | step frames; the slider scrubs |
+| Control / Key | Description |
+| :--- | :--- |
+| timeline `\|◀` `▶\|` / `,` `.` | step frames; the slider scrubs |
 | timeline `▶` | play |
 | timeline *Car* / `K` | camera behind the car at this frame |
 | timeline *Follow* / `Shift+K` | keep the camera where it is relative to the car while the frames change |

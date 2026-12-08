@@ -17,8 +17,6 @@ Every command has its own --help. Exit codes: 0 done, 1 something failed
 from __future__ import annotations
 
 import argparse
-import csv
-import dataclasses
 import os
 import shutil
 import sys
@@ -27,103 +25,22 @@ from pathlib import Path
 from typing import Optional
 
 from kitscenes.download import archives
+from kitscenes._download_helper import (
+    Hub,
+    VersionConflict,
+    _MANIFEST,
+    _Manifest,
+    _aerial_conflict,
+    _aerial_flags,
+    _area_index,
+    _gb,
+    _manifest,
+    _read_rows,
+)
 from kitscenes.splits import DEFAULT_SPLIT, _split_name
 
 # The command line is the interface; this module itself is internal.
 _DEFAULT_REPO_ID = "KIT-MRT/KITScenes-Multimodal"
-_MANIFEST = "data/sequence_archives.csv"
-
-
-class VersionConflict(ValueError):
-    """The root holds another version of the dataset than asked for."""
-
-
-class Hub:
-    """The HuggingFace dataset repo (tests stand in for it)."""
-
-    def __init__(self, repo_id: str) -> None:
-        self.repo_id = repo_id
-
-    def resolve(self, revision: Optional[str]) -> str:
-        """The commit SHA of *revision* (a branch, tag or SHA; None: the default branch)."""
-        import huggingface_hub
-
-        return huggingface_hub.HfApi().dataset_info(self.repo_id, revision=revision).sha
-
-    def download(self, filename: str, revision: Optional[str], local_dir: Path) -> Path:
-        import huggingface_hub
-
-        return Path(huggingface_hub.hf_hub_download(
-            repo_id=self.repo_id, repo_type="dataset", filename=filename, revision=revision, local_dir=local_dir,
-        ))
-
-
-@dataclasses.dataclass
-class _Manifest:
-    """The manifest a download works with, and what it changes in the root (see :func:`_commit`)."""
-
-    rows: list[dict]
-    files: list[archives.ArchiveFile]
-    revision: Optional[str]
-    #: A manifest fetched from the hub, not yet in the root.
-    staged: Optional[Path] = None
-    #: Files of the new manifest whose SHA-256 differs from the manifest the root has.
-    changed: list[archives.ArchiveFile] = dataclasses.field(default_factory=list)
-    #: Write ``dataset_info.json``.
-    record: bool = False
-
-
-def _read_rows(path: Path) -> list[dict]:
-    with open(path, newline="") as fh:
-        return list(csv.DictReader(fh))
-
-
-def _manifest(root: Path, repo_id: str, *, revision: Optional[str] = None, update: bool = False,
-              hub: Optional[Hub] = None, workdir: Path) -> _Manifest:
-    """The manifest for *root*, and the revision its files come from; nothing in *root* changes.
-
-    The first download pins a revision in ``dataset_info.json``; later ones
-    use it. Asking for another revision raises :class:`VersionConflict`
-    unless *update*, which fetches that revision's manifest. A local
-    manifest that no longer matches the recorded SHA-256 is fetched again.
-    A root with a manifest but no pinned revision (a local copy)
-    keeps its manifest, unpinned, unless *update* pins it. A fetched
-    manifest goes to *workdir*, is checked (format, paths), and is compared
-    with the root's: :func:`_commit` puts it in place.
-    """
-    hub = hub or Hub(repo_id)
-    local = root / _MANIFEST
-    info = archives.read_dataset_info(root)
-    if info is not None and info.get("repo_id") not in (None, repo_id):
-        raise VersionConflict(f"{root} holds {info['repo_id']}, not {repo_id}: use another root.")
-    pinned = info.get("revision") if info else None
-    want = pinned
-    if revision is not None or update or (pinned is None and not local.is_file()):
-        want = hub.resolve(revision)
-        if pinned is not None and want != pinned and not update:
-            raise VersionConflict(
-                f"{root} holds revision {pinned[:12]} of {repo_id}; you asked for {want[:12]}. "
-                "Add --update to move the whole root to it, or use another root.")
-        if pinned is None and local.is_file() and not update:
-            raise VersionConflict(f"{root} has an unpinned manifest; add --update to pin it to {want[:12]}.")
-    local_sha = archives.sha256_file(local) if local.is_file() else None
-    fresh = want is not None and (
-        local_sha is None or want != pinned or (info is not None and info.get("manifest_sha256") != local_sha))
-    staged = Path(hub.download(_MANIFEST, want, workdir)) if fresh else None
-    rows = _read_rows(staged or local)
-    try:
-        archives.check_manifest(rows)
-    except archives.UnsupportedRelease as err:
-        raise VersionConflict(f"revision {str(want)[:12]}: {err}") from None
-    files = archives.parse_manifest(rows)
-    changed = []
-    if staged is not None and local_sha is not None:
-        try:
-            old = {r["archive_path"]: r["archive_sha256"] for r in _read_rows(local)}
-        except (KeyError, csv.Error):
-            old = {}
-        changed = [f for f in files if old.get(f.path, f.sha256) != f.sha256]
-    return _Manifest(rows, files, want, staged, changed, record=bool(rows) and (fresh or info is None))
 
 
 def _commit(root: Path, manifest: _Manifest, repo_id: str) -> list[archives.ArchiveFile]:
@@ -152,10 +69,6 @@ def _hub_fetcher(hub: Hub, revision: Optional[str]):
     return download_one
 
 
-def _gb(files) -> float:
-    return sum(f.size for f in files) / 1000 ** 3
-
-
 def cmd_download(args: argparse.Namespace, download_one=None, hub: Optional[Hub] = None) -> int:
     root = Path(args.root)
     if args.dry_run:  # reads only
@@ -163,23 +76,6 @@ def cmd_download(args: argparse.Namespace, download_one=None, hub: Optional[Hub]
     root.mkdir(parents=True, exist_ok=True)
     with archives.root_lock(root):
         return _download(args, root, download_one, hub or Hub(args.repo_id))
-
-
-def _area_index(root: Path, manifest: _Manifest, hub: Hub, download_one, workdir: Path) -> Optional[dict]:
-    """The release's aerial area index (scene -> area): the root's copy if it is current, else fetched to *workdir*."""
-    import json
-
-    entry = next((f for f in manifest.files if f.path == archives.AREA_INDEX_PATH), None)
-    if entry is None:
-        return None  # a release without aerial imagery
-    changed = {f.path for f in manifest.changed}
-    if entry.path not in changed and archives.is_complete(root, entry):
-        path = root / entry.path
-    elif download_one is not None:
-        path = Path(download_one(entry, workdir))
-    else:
-        path = hub.download(entry.path, manifest.revision, workdir)
-    return json.loads(Path(path).read_text())
 
 
 def _download(args: argparse.Namespace, root: Path, download_one, hub: Hub) -> int:
@@ -274,32 +170,9 @@ def _download(args: argparse.Namespace, root: Path, download_one, hub: Hub) -> i
     return 1 if failed else 0
 
 
-def _aerial_conflict(args: argparse.Namespace) -> Optional[str]:
-    """The error for ``--aerial-features`` with ``--no-aerial-features`` or ``--no-aerial``, else None."""
-    off = [f for f, on in (("--no-aerial-features", getattr(args, "no_aerial_features", False)),
-                           ("--no-aerial", getattr(args, "no_aerial", False))) if on]
-    if getattr(args, "aerial_features", False) and off:
-        return f"--aerial-features asks for the aerial features, {' and '.join(off)} leaves them out: give one"
-    return None
-
-
 def _features_default(args: argparse.Namespace) -> bool:
     """Whether no flag decides about the aerial features (the rule does: full download yes, filtered no)."""
     return not (args.aerial_features or args.no_aerial_features or args.no_aerial)
-
-
-def _aerial_flags(args: argparse.Namespace, filtered: bool) -> dict:
-    """``--no-aerial`` / ``--aerial-features`` / ``--no-aerial-features`` and whether the selection filters scenes
-    -> the ``aerial_tiles`` / ``aerial_features`` of :func:`kitscenes.download.archives.select_files`.
-
-    Raises:
-        ValueError: For contradicting flags.
-    """
-    conflict = _aerial_conflict(args)
-    if conflict:
-        raise ValueError(conflict)
-    features = not (args.no_aerial or args.no_aerial_features) and (args.aerial_features or not filtered)
-    return {"aerial_tiles": not args.no_aerial, "aerial_features": features}
 
 
 def _image_recipes(root: Path, files, images: Optional[str]):
@@ -826,6 +699,15 @@ def main(argv: Optional[list[str]] = None) -> int:
             print("kitscenes view: needs the viewer: pip install -e viewer (in a clone of the repository)", file=sys.stderr)
             return 1
         return view_main(argv[1:]) or 0
+
+    if argv == ["download"] and sys.stdin.isatty() and sys.stdout.isatty():
+        # No arguments in a terminal: the interactive menu builds them (scripts still get the usage error).
+        from kitscenes.download_menu import DownloadMenu
+
+        argv = DownloadMenu(_DEFAULT_REPO_ID).run()
+        if argv is None:
+            print("kitscenes download: cancelled, nothing downloaded", file=sys.stderr)
+            return 0
     parser = build_parser()
     args = parser.parse_args(argv)
     conflict = _aerial_conflict(args)

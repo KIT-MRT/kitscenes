@@ -15,6 +15,7 @@ requires-python = ">=3.9"
 # server reads the dataset and the maps through kitscenes.
 dependencies = [
     "kitscenes[map]",
+    "questionary>=2",  # the start menu of kitscenes-viewer without arguments
 ]
 
 [project.optional-dependencies]
